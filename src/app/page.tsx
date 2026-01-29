@@ -1,0 +1,510 @@
+"use client";
+
+import { useState, useEffect, useRef, useMemo } from "react";
+import { createSandbox, createEmptySandbox, type SandboxData } from "@/lib/sandbox-data";
+
+// Live code preview component for each sandbox
+function LiveCodePreview({ sandbox, isSelected }: { sandbox: SandboxData; isSelected: boolean }) {
+  const [visibleLines, setVisibleLines] = useState<string[]>([]);
+  const lineIndexRef = useRef(0);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const allLines = useMemo(() =>
+    sandbox.fullCode.map(line => {
+      if (line.type === 'output') return `>>> ${line.text.replace('>>> ', '')}`;
+      if (line.type === 'comment') return line.text;
+      return line.text;
+    }).filter(line => line.trim() !== ''),
+    [sandbox.fullCode]
+  );
+
+  useEffect(() => {
+    // Clear any existing interval
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
+    // If paused, show static lines
+    if (sandbox.status === 'paused') {
+      const frozenIndex = Math.floor(allLines.length * 0.6);
+      setVisibleLines(allLines.slice(Math.max(0, frozenIndex - 3), frozenIndex + 1));
+      return;
+    }
+
+    // Reset
+    lineIndexRef.current = 0;
+    setVisibleLines([]);
+
+    // Stagger start time based on sandbox id
+    const startDelay = (sandbox.id % 6) * 400;
+
+    const timeout = setTimeout(() => {
+      const interval = 600 + (sandbox.id % 5) * 100; // Consistent interval per sandbox
+      intervalRef.current = setInterval(() => {
+        if (lineIndexRef.current < allLines.length) {
+          const currentIndex = lineIndexRef.current;
+          setVisibleLines(prev => [...prev, allLines[currentIndex]].slice(-4));
+          lineIndexRef.current++;
+        } else {
+          lineIndexRef.current = 0;
+          setVisibleLines([]);
+        }
+      }, interval);
+    }, startDelay);
+
+    return () => {
+      clearTimeout(timeout);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [sandbox.id, sandbox.status, allLines]);
+
+  const isPaused = sandbox.status === 'paused';
+
+  return (
+    <div className={`text-[10px] font-mono leading-tight overflow-hidden h-16 ${
+      isPaused ? 'opacity-50' : ''
+    } ${
+      isSelected ? 'text-cyber-cyan' : 'text-cyber-text/50'
+    }`}>
+      {visibleLines.map((line, i) => (
+        <div key={`${sandbox.id}-${i}`} className={`truncate ${!isPaused ? 'animate-fade-in' : ''}`}>
+          {line.startsWith('>>>') ? (
+            <>
+              <span className="text-cyber-green/60">&gt;&gt;&gt;</span>
+              <span className={isSelected ? 'text-cyber-green/60' : 'text-cyber-green/40'}>
+                {line.slice(3)}
+              </span>
+            </>
+          ) : line.startsWith('#') || line.startsWith('//') ? (
+            <span className="text-cyber-text/40">{line}</span>
+          ) : (
+            <span>{line}</span>
+          )}
+        </div>
+      ))}
+      {visibleLines.length === 0 && !isPaused && (
+        <div className="text-cyber-text/20 animate-pulse">initializing...</div>
+      )}
+    </div>
+  );
+}
+
+// Live terminal output for inspector
+function LiveTerminal({ sandbox }: { sandbox: SandboxData }) {
+  const [visibleLines, setVisibleLines] = useState<typeof sandbox.fullCode>([]);
+  const lineIndexRef = useRef(0);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const fullCode = useMemo(() => sandbox.fullCode, [sandbox.fullCode]);
+
+  useEffect(() => {
+    // Clear existing interval
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
+    // If paused, show all code statically
+    if (sandbox.status === 'paused') {
+      setVisibleLines(fullCode);
+      return;
+    }
+
+    // Animate for running sandboxes
+    lineIndexRef.current = 0;
+    setVisibleLines([]);
+
+    intervalRef.current = setInterval(() => {
+      if (lineIndexRef.current < fullCode.length) {
+        const currentIndex = lineIndexRef.current;
+        setVisibleLines(prev => [...prev, fullCode[currentIndex]]);
+        lineIndexRef.current++;
+      } else {
+        lineIndexRef.current = 0;
+        setVisibleLines([]);
+      }
+    }, 400);
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [sandbox.id, sandbox.status, fullCode]);
+
+  return (
+    <div className="flex-1 overflow-y-auto space-y-1 text-[11px] leading-relaxed">
+      {visibleLines.map((line, i) => (
+        <div key={i} className={sandbox.status === 'running' ? 'animate-fade-in' : ''}>
+          {line.type === 'comment' && (
+            <span className="text-cyber-text/30">{line.text}</span>
+          )}
+          {line.type === 'code' && (
+            <span className="text-white/60">{line.text}</span>
+          )}
+          {line.type === 'output' && (
+            <span className="text-cyber-green/60">{line.text}</span>
+          )}
+          {line.type === 'variable' && (
+            <span className="text-cyber-cyan/80">{line.text}</span>
+          )}
+          {line.type === 'string' && (
+            <span className="text-cyber-purple/60">{line.text}</span>
+          )}
+        </div>
+      ))}
+      {sandbox.status === 'running' && (
+        <div className="pt-4 flex items-center gap-2 opacity-30">
+          <span className="text-cyber-purple">➜</span>
+          <div className="w-1.5 h-3 bg-cyber-purple animate-pulse" />
+        </div>
+      )}
+      {sandbox.status === 'paused' && (
+        <div className="pt-4 flex items-center gap-2 opacity-20">
+          <span className="text-cyber-purple">➜</span>
+          <span className="text-cyber-text/40 text-[9px]">paused</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Icons
+const PlusIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+    <line x1="12" x2="12" y1="8" y2="16" />
+    <line x1="8" x2="16" y1="12" y2="12" />
+  </svg>
+);
+
+const CloseIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+);
+
+const TerminateIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="15" y1="9" x2="9" y2="15" />
+    <line x1="9" y1="9" x2="15" y2="15" />
+  </svg>
+);
+
+const SpawnIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+const BoltIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+  </svg>
+);
+
+export default function Home() {
+  const [sandboxes, setSandboxes] = useState<SandboxData[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [cpu, setCpu] = useState(0);
+  const [ram, setRam] = useState(0);
+
+  const selectedSandbox = sandboxes.find(s => s.id === selectedId) ?? null;
+  const runningSandboxes = sandboxes.filter(s => s.status === 'running');
+
+  // Initialize sandboxes
+  useEffect(() => {
+    const initial: SandboxData[] = [];
+    // Create a mix of running, paused, and empty sandboxes
+    const emptySlots = [1, 5, 8, 15];
+    const pausedSlots = [2, 6, 11];
+
+    for (let i = 0; i < 16; i++) {
+      if (emptySlots.includes(i)) {
+        initial.push(createEmptySandbox());
+      } else if (pausedSlots.includes(i)) {
+        initial.push(createSandbox('paused'));
+      } else {
+        initial.push(createSandbox('running'));
+      }
+    }
+    setSandboxes(initial);
+    // Auto-select the last running one
+    const lastRunning = initial.filter(s => s.status === 'running').pop();
+    if (lastRunning) setSelectedId(lastRunning.id);
+  }, []);
+
+  // Fluctuate metrics for selected sandbox
+  useEffect(() => {
+    if (!selectedSandbox) return;
+    setCpu(selectedSandbox.cpu);
+    setRam(selectedSandbox.ram);
+
+    const interval = setInterval(() => {
+      setCpu(prev => Math.min(100, Math.max(5, prev + (Math.random() - 0.5) * 10)));
+      setRam(prev => Math.min(1024, Math.max(50, prev + (Math.random() - 0.5) * 50)));
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [selectedSandbox]);
+
+  const spawnSandbox = () => {
+    const newSandbox = createSandbox();
+    setSandboxes(prev => [...prev, newSandbox]);
+    setSelectedId(newSandbox.id);
+  };
+
+  const spawnMultiple = () => {
+    const newSandboxes: SandboxData[] = [];
+    for (let i = 0; i < 5; i++) {
+      newSandboxes.push(createSandbox());
+    }
+    setSandboxes(prev => [...prev, ...newSandboxes]);
+    setSelectedId(newSandboxes[newSandboxes.length - 1].id);
+  };
+
+  const terminateSandbox = () => {
+    if (selectedId) {
+      setSandboxes(prev => prev.filter(s => s.id !== selectedId));
+      setSelectedId(null);
+    }
+  };
+
+  const togglePause = (id: number) => {
+    setSandboxes(prev => prev.map(s => {
+      if (s.id === id && s.status !== 'empty') {
+        const newStatus = s.status === 'paused' ? 'running' : 'paused';
+        return {
+          ...s,
+          status: newStatus as 'running' | 'paused',
+          cpu: newStatus === 'running' ? Math.floor(Math.random() * 30) + 5 : 0,
+        };
+      }
+      return s;
+    }));
+  };
+
+  const activateEmpty = (sandbox: SandboxData) => {
+    const activated = createSandbox();
+    activated.id = sandbox.id;
+    activated.name = sandbox.name;
+    setSandboxes(prev => prev.map(s => s.id === sandbox.id ? activated : s));
+    setSelectedId(sandbox.id);
+  };
+
+  return (
+    <>
+      {/* Header */}
+      <header className="h-16 border-b border-cyber-border/40 bg-cyber-black/95 backdrop-blur-md flex items-center justify-between px-8 z-20">
+        <div className="flex items-center gap-3">
+          <div className="w-3 h-3 bg-cyber-cyan rounded-full opacity-80" />
+          <h1 className="text-xl font-bold tracking-widest text-white/90">DAYTONA</h1>
+        </div>
+
+        <div className="flex items-center gap-12 text-sm">
+          <div className="flex flex-col items-center group cursor-pointer">
+            <span className="text-cyber-green font-medium text-lg">{runningSandboxes.length}</span>
+            <span className="text-[10px] text-cyber-text tracking-widest group-hover:text-white/70 transition-colors">SANDBOXES</span>
+          </div>
+          <div className="flex flex-col items-center group cursor-pointer">
+            <span className="text-cyber-purple font-medium text-lg">&lt;90ms</span>
+            <span className="text-[10px] text-cyber-text tracking-widest group-hover:text-white/70 transition-colors">STARTUP</span>
+          </div>
+          <div className="flex flex-col items-center group cursor-pointer">
+            <span className="text-cyber-cyan font-medium text-lg">100%</span>
+            <span className="text-[10px] text-cyber-text tracking-widest group-hover:text-white/70 transition-colors">ISOLATED</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="w-1.5 h-1.5 rounded-full bg-cyber-green/60" />
+          <span className="text-[10px] text-cyber-text font-medium">SYSTEM ONLINE</span>
+        </div>
+      </header>
+
+      {/* Main */}
+      <main className="flex-1 flex overflow-hidden relative">
+        {/* Grid Section */}
+        <div className="flex-1 p-8 flex flex-col relative z-10">
+          <div className="text-center mb-10 relative">
+            <h2 className="text-cyber-purple/80 text-xs tracking-[0.3em] font-bold inline-block border-b border-cyber-purple/20 pb-2 px-10">
+              LIVE SANDBOX GRID
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-4 gap-6 overflow-y-auto pr-2 pb-20">
+            {sandboxes.map((sandbox) => (
+              sandbox.status === 'empty' ? (
+                // Empty Sandbox
+                <div
+                  key={sandbox.id}
+                  onClick={() => activateEmpty(sandbox)}
+                  className="group relative bg-cyber-dark/20 border border-dashed border-cyber-border/40 hover:border-cyber-text/30 transition-all duration-300 rounded-lg p-4 h-32 flex flex-col justify-center items-center cursor-pointer"
+                >
+                  <div className="text-cyber-text/30 group-hover:text-cyber-text/50 transition-colors">
+                    <PlusIcon />
+                  </div>
+                  <span className="text-[10px] text-cyber-text/30 mt-2 group-hover:text-cyber-text/50">{sandbox.name}</span>
+                </div>
+              ) : (
+                // Active Sandbox (running or paused)
+                <div
+                  key={sandbox.id}
+                  onClick={() => setSelectedId(sandbox.id)}
+                  className={`group relative border transition-all duration-500 rounded-lg p-4 h-32 flex flex-col justify-between cursor-pointer ${
+                    selectedId === sandbox.id
+                      ? 'bg-cyber-dark border-cyber-green/50 shadow-glow-green z-20'
+                      : sandbox.status === 'paused'
+                        ? 'bg-cyber-dark/30 border-cyber-border/40 hover:border-cyber-purple/40'
+                        : 'bg-cyber-dark/40 border-cyber-border/60 hover:border-cyber-cyan/40'
+                  }`}
+                >
+                  <LiveCodePreview sandbox={sandbox} isSelected={selectedId === sandbox.id} />
+                  <div className="flex justify-between items-end mt-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] font-bold transition-colors ${
+                        selectedId === sandbox.id ? 'text-cyber-green' : 'text-cyber-text/50 group-hover:text-cyber-cyan'
+                      }`}>
+                        {sandbox.name}
+                      </span>
+                      {sandbox.status === 'paused' && (
+                        <span className="text-[8px] text-cyber-purple/60 tracking-wider">PAUSED</span>
+                      )}
+                    </div>
+                    <div className={`rounded-full ${
+                      selectedId === sandbox.id
+                        ? 'w-2 h-2 bg-cyber-green opacity-80'
+                        : sandbox.status === 'paused'
+                          ? 'w-1.5 h-1.5 bg-cyber-purple/40'
+                          : 'w-1 h-1 bg-cyber-green/40'
+                    }`} />
+                  </div>
+                </div>
+              )
+            ))}
+          </div>
+
+          {/* Buttons */}
+          <div className="absolute bottom-8 left-8 right-8 flex gap-4 pointer-events-none">
+            <div className="flex-1" />
+            <button
+              onClick={spawnSandbox}
+              className="pointer-events-auto px-8 py-2.5 bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan font-bold tracking-wider text-[11px] hover:bg-cyber-cyan/20 transition-all shadow-glow-cyan flex items-center gap-2 rounded"
+            >
+              <SpawnIcon />
+              SPAWN
+            </button>
+            <button
+              onClick={spawnMultiple}
+              className="pointer-events-auto px-8 py-2.5 bg-cyber-purple/10 border border-cyber-purple/30 text-cyber-purple font-bold tracking-wider text-[11px] hover:bg-cyber-purple/20 transition-all shadow-glow-purple flex items-center gap-2 rounded"
+            >
+              <BoltIcon />
+              SPAWN x5
+            </button>
+            <div className="flex-1" />
+          </div>
+        </div>
+
+        {/* Inspector Panel */}
+        <div className="w-[450px] p-8 border-l border-cyber-border/30 bg-cyber-panel/40 backdrop-blur-xl shadow-glow-panel z-20 flex flex-col relative">
+          <div className="absolute inset-0 border-l border-cyber-purple/10 pointer-events-none" />
+
+          {selectedSandbox ? (
+            <>
+              {/* Header */}
+              <div className="flex justify-between items-start mb-10">
+                <div>
+                  <h2 className="text-xl font-bold text-white/90 tracking-widest">{selectedSandbox.name}</h2>
+                  <div className="flex items-center gap-3 mt-2">
+                    <div className={`w-1.5 h-1.5 rounded-full opacity-60 ${
+                      selectedSandbox.status === 'paused' ? 'bg-cyber-purple' : 'bg-cyber-green'
+                    }`} />
+                    <span className={`text-[9px] tracking-[0.2em] uppercase font-bold ${
+                      selectedSandbox.status === 'paused' ? 'text-cyber-purple' : 'text-cyber-green'
+                    }`}>
+                      {selectedSandbox.status === 'paused' ? 'Paused' : 'Running'}
+                    </span>
+                    <button
+                      onClick={() => togglePause(selectedSandbox.id)}
+                      className={`text-[8px] px-2 py-1 rounded border transition-all ${
+                        selectedSandbox.status === 'paused'
+                          ? 'border-cyber-green/30 text-cyber-green/70 hover:bg-cyber-green/10'
+                          : 'border-cyber-purple/30 text-cyber-purple/70 hover:bg-cyber-purple/10'
+                      }`}
+                    >
+                      {selectedSandbox.status === 'paused' ? '▶ RESUME' : '⏸ PAUSE'}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedId(null)}
+                  className="text-cyber-text/40 hover:text-white/60 transition-colors"
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+
+              {/* Metrics */}
+              <div className="grid grid-cols-2 gap-4 mb-10">
+                <div className="bg-cyber-dark/30 p-4 border border-cyber-border/40 rounded-lg">
+                  <div className="text-[9px] text-cyber-text/60 mb-3 tracking-widest font-bold">CPU USAGE</div>
+                  <div className="h-1 w-full bg-cyber-border/30 rounded-full overflow-hidden mb-2">
+                    <div className="h-full bg-cyber-cyan/50 transition-all duration-500" style={{ width: `${cpu}%` }} />
+                  </div>
+                  <div className="text-xs text-cyber-cyan/80 font-bold">{Math.round(cpu)}%</div>
+                </div>
+                <div className="bg-cyber-dark/30 p-4 border border-cyber-border/40 rounded-lg">
+                  <div className="text-[9px] text-cyber-text/60 mb-3 tracking-widest font-bold">MEMORY</div>
+                  <div className="h-1 w-full bg-cyber-border/30 rounded-full overflow-hidden mb-2">
+                    <div className="h-full bg-cyber-green/50 transition-all duration-500" style={{ width: `${(ram / 1024) * 100}%` }} />
+                  </div>
+                  <div className="text-xs text-cyber-green/80 font-bold">{Math.round(ram)} MB</div>
+                </div>
+              </div>
+
+              {/* Terminal */}
+              <div className="flex-1 bg-black/40 border border-cyber-border/40 rounded-xl p-5 font-mono text-sm relative overflow-hidden flex flex-col">
+                <div className="flex items-center gap-2 mb-5 pb-3 border-b border-cyber-border/20">
+                  <div className="flex gap-2">
+                    <div className="w-2 h-2 rounded-full bg-cyber-red/40" />
+                    <div className="w-2 h-2 rounded-full bg-yellow-500/20" />
+                    <div className="w-2 h-2 rounded-full bg-cyber-green/40" />
+                  </div>
+                  <div className="ml-3 text-[10px] text-cyber-text/40 tracking-wider">
+                    {selectedSandbox.name.toLowerCase()} — {selectedSandbox.language}
+                  </div>
+                </div>
+
+                <LiveTerminal sandbox={selectedSandbox} />
+              </div>
+
+              {/* Terminate Button */}
+              <div className="mt-8">
+                <button
+                  onClick={terminateSandbox}
+                  className="w-full py-3.5 bg-cyber-red/5 border border-cyber-red/20 text-cyber-red/70 font-bold tracking-widest hover:bg-cyber-red/10 hover:text-cyber-red transition-all duration-300 rounded-lg uppercase text-[10px] flex items-center justify-center gap-3 group"
+                >
+                  <span className="opacity-60"><TerminateIcon /></span>
+                  Terminate Sandbox
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-cyber-text/20 text-6xl mb-4">⬚</div>
+                <p className="text-cyber-text/40 text-xs tracking-widest">SELECT A SANDBOX</p>
+              </div>
+            </div>
+          )}
+
+          {/* Corner decorations */}
+          <div className="absolute top-0 right-0 w-8 h-8 border-t border-r border-cyber-purple/10 opacity-30" />
+          <div className="absolute bottom-0 left-0 w-8 h-8 border-b border-l border-cyber-purple/10 opacity-30" />
+        </div>
+      </main>
+    </>
+  );
+}
