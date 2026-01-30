@@ -375,10 +375,9 @@ export default function Home() {
 
     setRealOutput('Executing...');
     try {
-      const code = `print("Hello from Daytona sandbox!")
+      const code = selectedSandbox.executableCode || `print("Hello from Daytona sandbox!")
 import sys
-print(f"Python version: {sys.version}")
-print(">>> Execution complete")`;
+print(f"Python version: {sys.version}")`;
 
       const result = await api.executeCode(selectedSandbox.realId, code);
       setRealOutput(result.output || '(no output)');

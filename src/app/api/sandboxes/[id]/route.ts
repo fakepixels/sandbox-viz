@@ -35,7 +35,8 @@ export async function DELETE(
   try {
     const { id } = await params;
     const daytona = getDaytona();
-    await daytona.delete(id);
+    const sandbox = await daytona.get(id);
+    await daytona.delete(sandbox);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

@@ -10,151 +10,229 @@ export interface SandboxData {
   language: string;
   codePreview: string[];
   fullCode: CodeLine[];
+  executableCode: string;
   cpu: number;
   ram: number;
 }
 
 const codeSnippets = [
   {
-    language: 'typescript',
+    language: 'python',
     preview: [
-      '>>> Scanning 284 fi...',
-      '>>> Security: 2 iss...',
-      '>>> Performance: 5 ...',
-      '>>> Types: 12 errors',
+      '# Fibonacci sequence',
+      'def fib(n):',
+      '>>> fib(10) = 55',
+      '>>> Complete ✓',
     ],
     full: [
-      { text: '# Static analysis', type: 'comment' as const },
-      { text: 'const lsp = sandbox.createLSP()', type: 'code' as const },
-      { text: 'lsp.analyze("./src")', type: 'code' as const },
+      { text: '# Fibonacci sequence', type: 'comment' as const },
+      { text: 'def fib(n):', type: 'code' as const },
+      { text: '    if n <= 1: return n', type: 'code' as const },
+      { text: '    return fib(n-1) + fib(n-2)', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: '>>> Scanning 284 files...', type: 'output' as const },
-      { text: '>>> Security: 2 issues', type: 'output' as const },
-      { text: '>>> Performance: 5 hints', type: 'output' as const },
-      { text: '>>> Types: 12 errors', type: 'output' as const },
+      { text: 'for i in range(10):', type: 'code' as const },
+      { text: '    print(f"fib({i}) = {fib(i)}")', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: '>>> Report generated ✓', type: 'output' as const },
+      { text: '>>> fib(0) = 0', type: 'output' as const },
+      { text: '>>> fib(1) = 1', type: 'output' as const },
+      { text: '>>> fib(8) = 21', type: 'output' as const },
+      { text: '>>> fib(9) = 34', type: 'output' as const },
     ],
+    executableCode: `def fib(n):
+    if n <= 1: return n
+    return fib(n-1) + fib(n-2)
+
+for i in range(10):
+    print(f"fib({i}) = {fib(i)}")`,
   },
   {
     language: 'python',
     preview: [
-      '# Training in isola...',
-      'sandbox.allocate(gp...',
-      '>>> GPU attached',
-      'model = load_model(...',
+      '# Prime number sieve',
+      'primes = sieve(100)',
+      '>>> Found 25 primes',
+      '>>> [2, 3, 5, 7...]',
     ],
     full: [
-      { text: '# Training in isolated env', type: 'comment' as const },
-      { text: 'sandbox.allocate(gpu=1)', type: 'code' as const },
-      { text: '>>> GPU attached', type: 'output' as const },
+      { text: '# Prime number sieve', type: 'comment' as const },
+      { text: 'def sieve(n):', type: 'code' as const },
+      { text: '    is_prime = [True] * (n+1)', type: 'code' as const },
+      { text: '    for i in range(2, int(n**0.5)+1):', type: 'code' as const },
+      { text: '        if is_prime[i]:', type: 'code' as const },
+      { text: '            for j in range(i*i, n+1, i):', type: 'code' as const },
+      { text: '                is_prime[j] = False', type: 'code' as const },
+      { text: '    return [i for i in range(2,n+1) if is_prime[i]]', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'model = load_model("gpt-mini")', type: 'variable' as const },
-      { text: 'model.train(dataset)', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Epoch 1/10 loss: 2.34', type: 'output' as const },
-      { text: '>>> Epoch 5/10 loss: 0.89', type: 'output' as const },
-      { text: '>>> Epoch 10/10 loss: 0.12', type: 'output' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Accuracy: 94.7%', type: 'output' as const },
-      { text: '>>> Model exported ✓', type: 'output' as const },
+      { text: 'primes = sieve(100)', type: 'variable' as const },
+      { text: '>>> Found 25 primes under 100', type: 'output' as const },
+      { text: '>>> [2, 3, 5, 7, 11, 13...]', type: 'output' as const },
     ],
-  },
-  {
-    language: 'typescript',
-    preview: [
-      'const sandbox = awa...',
-      '>>> Container isola...',
-      'const result = awai...',
-      'const data = fetch(...',
-    ],
-    full: [
-      { text: '// Execute untrusted code', type: 'comment' as const },
-      { text: 'const sandbox = await daytona.create()', type: 'code' as const },
-      { text: '>>> Container isolated', type: 'output' as const },
-      { text: '', type: 'code' as const },
-      { text: 'const result = await sandbox.exec(`', type: 'code' as const },
-      { text: '  const data = fetch(url)', type: 'string' as const },
-      { text: '  return process(data)', type: 'string' as const },
-      { text: '`)', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Network sandboxed', type: 'output' as const },
-      { text: '>>> Result: { status: 200 }', type: 'output' as const },
-      { text: '>>> Execution complete ✓', type: 'output' as const },
-    ],
+    executableCode: `def sieve(n):
+    is_prime = [True] * (n+1)
+    is_prime[0] = is_prime[1] = False
+    for i in range(2, int(n**0.5)+1):
+        if is_prime[i]:
+            for j in range(i*i, n+1, i):
+                is_prime[j] = False
+    return [i for i in range(2, n+1) if is_prime[i]]
+
+primes = sieve(100)
+print(f"Found {len(primes)} primes under 100")
+print(f"Primes: {primes}")`,
   },
   {
     language: 'python',
     preview: [
-      'Generate insights',
-      'Create visualization',
-      '"")',
-      '>>> Processing 50k ...',
+      '# System info scan',
+      'import platform',
+      '>>> Python 3.11.x',
+      '>>> Linux x86_64',
     ],
     full: [
-      { text: '# Running AI agent in sandbox', type: 'comment' as const },
-      { text: 'from daytona import Sandbox', type: 'code' as const },
+      { text: '# System info scan', type: 'comment' as const },
+      { text: 'import platform', type: 'code' as const },
+      { text: 'import sys', type: 'code' as const },
+      { text: 'import os', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'sandbox = Sandbox.create()', type: 'code' as const },
-      { text: '>>> Sandbox ready (73ms)', type: 'output' as const },
+      { text: 'print(f"Python: {sys.version}")', type: 'code' as const },
+      { text: 'print(f"Platform: {platform.system()}")', type: 'code' as const },
+      { text: 'print(f"Machine: {platform.machine()}")', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'agent.run("""', type: 'code' as const },
-      { text: '  Analyze this dataset', type: 'string' as const },
-      { text: '  Generate insights', type: 'string' as const },
-      { text: '  Create visualization', type: 'string' as const },
-      { text: '""")', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Processing 50k rows...', type: 'output' as const },
-      { text: '>>> Insights generated', type: 'output' as const },
-      { text: '>>> Chart saved ✓', type: 'output' as const },
+      { text: '>>> Python 3.11.x', type: 'output' as const },
+      { text: '>>> Platform: Linux', type: 'output' as const },
+      { text: '>>> Machine: x86_64', type: 'output' as const },
     ],
-  },
-  {
-    language: 'bash',
-    preview: [
-      '# Running tests in ...',
-      'sandbox.clone("gith...',
-      '>>> Cloned (89ms)',
-      '',
-    ],
-    full: [
-      { text: '# Running test suite', type: 'comment' as const },
-      { text: 'sandbox.clone("github/repo")', type: 'code' as const },
-      { text: '>>> Cloned (89ms)', type: 'output' as const },
-      { text: '', type: 'code' as const },
-      { text: 'sandbox.exec("npm test")', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> auth.test.ts PASS', type: 'output' as const },
-      { text: '>>> api.test.ts PASS', type: 'output' as const },
-      { text: '>>> db.test.ts PASS', type: 'output' as const },
-      { text: '>>> 47/47 passed ✓', type: 'output' as const },
-    ],
+    executableCode: `import platform
+import sys
+import os
+
+print(f"Python: {sys.version}")
+print(f"Platform: {platform.system()}")
+print(f"Machine: {platform.machine()}")
+print(f"CPU count: {os.cpu_count()}")`,
   },
   {
     language: 'python',
     preview: [
-      '# Secure data trans...',
-      'sandbox.isolate(net...',
-      '>>> Network disabled',
-      '',
+      '# JSON data transform',
+      'data = {"users": [...]}',
+      '>>> Parsed 3 users',
+      '>>> Filtered: 2 active',
     ],
     full: [
-      { text: '# Secure data transform', type: 'comment' as const },
-      { text: 'sandbox.isolate(network=False)', type: 'code' as const },
-      { text: '>>> Network disabled', type: 'output' as const },
+      { text: '# JSON data transform', type: 'comment' as const },
+      { text: 'import json', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'df', type: 'variable' as const },
-      { text: ' = load_csv(', type: 'code' as const },
-      { text: '"sensitive.csv"', type: 'string' as const },
-      { text: ')', type: 'code' as const },
-      { text: '>>> 100k records loaded', type: 'output' as const },
+      { text: 'data = {', type: 'variable' as const },
+      { text: '  "users": [', type: 'string' as const },
+      { text: '    {"name": "Alice", "active": True},', type: 'string' as const },
+      { text: '    {"name": "Bob", "active": False},', type: 'string' as const },
+      { text: '    {"name": "Carol", "active": True}', type: 'string' as const },
+      { text: '  ]', type: 'string' as const },
+      { text: '}', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'clean', type: 'variable' as const },
-      { text: ' = df.transform()', type: 'code' as const },
-      { text: '>>> PII scrubbed', type: 'output' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Export complete ✓', type: 'output' as const },
+      { text: '>>> Parsed 3 users', type: 'output' as const },
+      { text: '>>> Filtered: 2 active', type: 'output' as const },
     ],
+    executableCode: `import json
+
+data = {
+    "users": [
+        {"name": "Alice", "active": True},
+        {"name": "Bob", "active": False},
+        {"name": "Carol", "active": True}
+    ]
+}
+
+print(f"Total users: {len(data['users'])}")
+active = [u for u in data['users'] if u['active']]
+print(f"Active users: {len(active)}")
+for user in active:
+    print(f"  - {user['name']}")`,
+  },
+  {
+    language: 'python',
+    preview: [
+      '# Quick sort impl',
+      'def quicksort(arr):',
+      '>>> Sorted 1000 items',
+      '>>> Time: 0.003s',
+    ],
+    full: [
+      { text: '# Quick sort implementation', type: 'comment' as const },
+      { text: 'import random, time', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'def quicksort(arr):', type: 'code' as const },
+      { text: '    if len(arr) <= 1: return arr', type: 'code' as const },
+      { text: '    pivot = arr[len(arr)//2]', type: 'code' as const },
+      { text: '    left = [x for x in arr if x < pivot]', type: 'code' as const },
+      { text: '    mid = [x for x in arr if x == pivot]', type: 'code' as const },
+      { text: '    right = [x for x in arr if x > pivot]', type: 'code' as const },
+      { text: '    return quicksort(left) + mid + quicksort(right)', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: '>>> Sorted 1000 items', type: 'output' as const },
+      { text: '>>> Time: 0.003s', type: 'output' as const },
+    ],
+    executableCode: `import random
+import time
+
+def quicksort(arr):
+    if len(arr) <= 1:
+        return arr
+    pivot = arr[len(arr) // 2]
+    left = [x for x in arr if x < pivot]
+    middle = [x for x in arr if x == pivot]
+    right = [x for x in arr if x > pivot]
+    return quicksort(left) + middle + quicksort(right)
+
+arr = [random.randint(1, 1000) for _ in range(1000)]
+start = time.time()
+sorted_arr = quicksort(arr)
+elapsed = time.time() - start
+
+print(f"Sorted {len(arr)} items in {elapsed:.4f}s")
+print(f"First 10: {sorted_arr[:10]}")
+print(f"Last 10: {sorted_arr[-10:]}")`,
+  },
+  {
+    language: 'python',
+    preview: [
+      '# HTTP status codes',
+      'codes = {200: "OK"...}',
+      '>>> 200 -> OK',
+      '>>> 404 -> Not Found',
+    ],
+    full: [
+      { text: '# HTTP status codes', type: 'comment' as const },
+      { text: 'codes = {', type: 'variable' as const },
+      { text: '    200: "OK",', type: 'string' as const },
+      { text: '    201: "Created",', type: 'string' as const },
+      { text: '    400: "Bad Request",', type: 'string' as const },
+      { text: '    404: "Not Found",', type: 'string' as const },
+      { text: '    500: "Server Error"', type: 'string' as const },
+      { text: '}', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'for code, msg in codes.items():', type: 'code' as const },
+      { text: '    print(f"{code} -> {msg}")', type: 'code' as const },
+      { text: '>>> 200 -> OK', type: 'output' as const },
+      { text: '>>> 404 -> Not Found', type: 'output' as const },
+    ],
+    executableCode: `codes = {
+    200: "OK",
+    201: "Created",
+    301: "Moved Permanently",
+    400: "Bad Request",
+    401: "Unauthorized",
+    403: "Forbidden",
+    404: "Not Found",
+    500: "Internal Server Error",
+    502: "Bad Gateway",
+    503: "Service Unavailable"
+}
+
+print("HTTP Status Codes:")
+for code, msg in codes.items():
+    print(f"  {code} -> {msg}")`,
   },
 ];
 
@@ -171,6 +249,7 @@ export function createSandbox(status: 'running' | 'paused' = 'running'): Sandbox
     language: snippet.language,
     codePreview: snippet.preview,
     fullCode: snippet.full,
+    executableCode: snippet.executableCode,
     cpu: status === 'paused' ? 0 : Math.floor(Math.random() * 30) + 5,
     ram: status === 'paused' ? Math.floor(Math.random() * 200) + 50 : Math.floor(Math.random() * 400) + 100,
   };
@@ -185,6 +264,7 @@ export function createEmptySandbox(): SandboxData {
     language: '',
     codePreview: [],
     fullCode: [],
+    executableCode: '',
     cpu: 0,
     ram: 0,
   };
