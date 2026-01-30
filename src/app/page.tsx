@@ -387,7 +387,7 @@ export default function Home() {
           </div>
 
           {/* Buttons */}
-          <div className="absolute bottom-8 left-8 right-8 flex gap-4 pointer-events-none">
+          <div className="absolute bottom-0 left-0 right-0 pb-8 pt-16 px-8 flex gap-4 pointer-events-none z-50 bg-gradient-to-t from-cyber-black via-cyber-black/80 to-transparent">
             <div className="flex-1" />
             <button
               onClick={spawnSandbox}
