@@ -473,7 +473,7 @@ print(">>> Execution complete")`;
         <div className="flex-1 p-8 flex flex-col relative z-10">
           <div className="text-center mb-10 relative">
             <h2 className="text-cyber-purple/80 text-xs tracking-[0.3em] font-bold inline-block border-b border-cyber-purple/20 pb-2 px-10">
-              LIVE SANDBOX GRID
+              LIVE AGENT GRID
             </h2>
           </div>
 
