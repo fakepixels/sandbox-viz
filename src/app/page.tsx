@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
-import { createSandbox, createEmptySandbox, type SandboxData } from "@/lib/sandbox-data";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { createSandbox as createMockSandbox, createEmptySandbox, type SandboxData } from "@/lib/sandbox-data";
+import * as api from "@/lib/api";
 
 // Live code preview component for each sandbox
 function LiveCodePreview({ sandbox, isSelected }: { sandbox: SandboxData; isSelected: boolean }) {
@@ -19,28 +20,24 @@ function LiveCodePreview({ sandbox, isSelected }: { sandbox: SandboxData; isSele
   );
 
   useEffect(() => {
-    // Clear any existing interval
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
 
-    // If paused, show static lines
     if (sandbox.status === 'paused') {
       const frozenIndex = Math.floor(allLines.length * 0.6);
       setVisibleLines(allLines.slice(Math.max(0, frozenIndex - 3), frozenIndex + 1));
       return;
     }
 
-    // Reset
     lineIndexRef.current = 0;
     setVisibleLines([]);
 
-    // Stagger start time based on sandbox id
     const startDelay = (sandbox.id % 6) * 400;
 
     const timeout = setTimeout(() => {
-      const interval = 600 + (sandbox.id % 5) * 100; // Consistent interval per sandbox
+      const interval = 600 + (sandbox.id % 5) * 100;
       intervalRef.current = setInterval(() => {
         if (lineIndexRef.current < allLines.length) {
           const currentIndex = lineIndexRef.current;
@@ -91,7 +88,7 @@ function LiveCodePreview({ sandbox, isSelected }: { sandbox: SandboxData; isSele
 }
 
 // Live terminal output for inspector
-function LiveTerminal({ sandbox }: { sandbox: SandboxData }) {
+function LiveTerminal({ sandbox, realOutput }: { sandbox: SandboxData; realOutput?: string }) {
   const [visibleLines, setVisibleLines] = useState<typeof sandbox.fullCode>([]);
   const lineIndexRef = useRef(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -99,19 +96,16 @@ function LiveTerminal({ sandbox }: { sandbox: SandboxData }) {
   const fullCode = useMemo(() => sandbox.fullCode, [sandbox.fullCode]);
 
   useEffect(() => {
-    // Clear existing interval
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
 
-    // If paused, show all code statically
     if (sandbox.status === 'paused') {
       setVisibleLines(fullCode);
       return;
     }
 
-    // Animate for running sandboxes
     lineIndexRef.current = 0;
     setVisibleLines([]);
 
@@ -133,23 +127,19 @@ function LiveTerminal({ sandbox }: { sandbox: SandboxData }) {
 
   return (
     <div className="flex-1 overflow-y-auto space-y-1 text-[11px] leading-relaxed">
+      {realOutput && (
+        <div className="mb-4 pb-4 border-b border-cyber-border/20">
+          <div className="text-cyber-cyan/60 mb-2">Real Output:</div>
+          <pre className="text-cyber-green/80 whitespace-pre-wrap">{realOutput}</pre>
+        </div>
+      )}
       {visibleLines.map((line, i) => (
         <div key={i} className={sandbox.status === 'running' ? 'animate-fade-in' : ''}>
-          {line.type === 'comment' && (
-            <span className="text-cyber-text/30">{line.text}</span>
-          )}
-          {line.type === 'code' && (
-            <span className="text-white/60">{line.text}</span>
-          )}
-          {line.type === 'output' && (
-            <span className="text-cyber-green/60">{line.text}</span>
-          )}
-          {line.type === 'variable' && (
-            <span className="text-cyber-cyan/80">{line.text}</span>
-          )}
-          {line.type === 'string' && (
-            <span className="text-cyber-purple/60">{line.text}</span>
-          )}
+          {line.type === 'comment' && <span className="text-cyber-text/30">{line.text}</span>}
+          {line.type === 'code' && <span className="text-white/60">{line.text}</span>}
+          {line.type === 'output' && <span className="text-cyber-green/60">{line.text}</span>}
+          {line.type === 'variable' && <span className="text-cyber-cyan/80">{line.text}</span>}
+          {line.type === 'string' && <span className="text-cyber-purple/60">{line.text}</span>}
         </div>
       ))}
       {sandbox.status === 'running' && (
@@ -205,19 +195,81 @@ const BoltIcon = () => (
   </svg>
 );
 
+const LoadingSpinner = () => (
+  <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+  </svg>
+);
+
+// Extended sandbox type that includes real sandbox ID
+interface ExtendedSandbox extends SandboxData {
+  realId?: string; // Real Daytona sandbox ID
+  isReal?: boolean;
+}
+
 export default function Home() {
-  const [sandboxes, setSandboxes] = useState<SandboxData[]>([]);
+  const [sandboxes, setSandboxes] = useState<ExtendedSandbox[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [cpu, setCpu] = useState(0);
   const [ram, setRam] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSpawning, setIsSpawning] = useState(false);
+  const [realOutput, setRealOutput] = useState<string>('');
+  const [error, setError] = useState<string>('');
 
   const selectedSandbox = sandboxes.find(s => s.id === selectedId) ?? null;
   const runningSandboxes = sandboxes.filter(s => s.status === 'running');
+  const realSandboxCount = sandboxes.filter(s => s.isReal).length;
 
-  // Initialize sandboxes
+  // Load real sandboxes on mount
   useEffect(() => {
-    const initial: SandboxData[] = [];
-    // Create a mix of running, paused, and empty sandboxes
+    loadRealSandboxes();
+  }, []);
+
+  const loadRealSandboxes = async () => {
+    setIsLoading(true);
+    try {
+      const realSandboxes = await api.listSandboxes();
+
+      // Convert real sandboxes to our format
+      const converted: ExtendedSandbox[] = realSandboxes.map((rs, i) => {
+        const mock = createMockSandbox('running');
+        return {
+          ...mock,
+          id: i + 1000, // Use high IDs for real sandboxes
+          name: rs.name.toUpperCase(),
+          realId: rs.id,
+          isReal: true,
+          status: rs.status === 'running' ? 'running' : 'paused',
+        };
+      });
+
+      // Add some empty slots
+      const emptySlots: ExtendedSandbox[] = [];
+      for (let i = 0; i < 4; i++) {
+        const empty = createEmptySandbox();
+        emptySlots.push({ ...empty, id: empty.id + 2000 });
+      }
+
+      setSandboxes([...converted, ...emptySlots]);
+
+      if (converted.length > 0) {
+        setSelectedId(converted[0].id);
+      }
+    } catch (err: any) {
+      console.error('Failed to load sandboxes:', err);
+      setError(err.message);
+
+      // Fall back to mock sandboxes
+      initMockSandboxes();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const initMockSandboxes = () => {
+    const initial: ExtendedSandbox[] = [];
     const emptySlots = [1, 5, 8, 15];
     const pausedSlots = [2, 6, 11];
 
@@ -225,18 +277,17 @@ export default function Home() {
       if (emptySlots.includes(i)) {
         initial.push(createEmptySandbox());
       } else if (pausedSlots.includes(i)) {
-        initial.push(createSandbox('paused'));
+        initial.push(createMockSandbox('paused'));
       } else {
-        initial.push(createSandbox('running'));
+        initial.push(createMockSandbox('running'));
       }
     }
     setSandboxes(initial);
-    // Auto-select the last running one
     const lastRunning = initial.filter(s => s.status === 'running').pop();
     if (lastRunning) setSelectedId(lastRunning.id);
-  }, []);
+  };
 
-  // Fluctuate metrics for selected sandbox
+  // Fluctuate metrics
   useEffect(() => {
     if (!selectedSandbox) return;
     setCpu(selectedSandbox.cpu);
@@ -250,27 +301,91 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [selectedSandbox]);
 
-  const spawnSandbox = () => {
-    const newSandbox = createSandbox();
-    setSandboxes(prev => [...prev, newSandbox]);
-    setSelectedId(newSandbox.id);
-  };
+  const spawnSandbox = useCallback(async () => {
+    setIsSpawning(true);
+    setError('');
+    try {
+      const realSandbox = await api.createSandbox();
+      const mock = createMockSandbox('running');
+      const newSandbox: ExtendedSandbox = {
+        ...mock,
+        id: Date.now(),
+        name: realSandbox.name.toUpperCase(),
+        realId: realSandbox.id,
+        isReal: true,
+      };
+      setSandboxes(prev => [...prev, newSandbox]);
+      setSelectedId(newSandbox.id);
+    } catch (err: any) {
+      console.error('Failed to create sandbox:', err);
+      setError(err.message);
+      // Fall back to mock
+      const newSandbox = createMockSandbox('running');
+      setSandboxes(prev => [...prev, newSandbox]);
+      setSelectedId(newSandbox.id);
+    } finally {
+      setIsSpawning(false);
+    }
+  }, []);
 
-  const spawnMultiple = () => {
-    const newSandboxes: SandboxData[] = [];
+  const spawnMultiple = useCallback(async () => {
+    setIsSpawning(true);
+    setError('');
     for (let i = 0; i < 5; i++) {
-      newSandboxes.push(createSandbox());
+      try {
+        const realSandbox = await api.createSandbox();
+        const mock = createMockSandbox('running');
+        const newSandbox: ExtendedSandbox = {
+          ...mock,
+          id: Date.now() + i,
+          name: realSandbox.name.toUpperCase(),
+          realId: realSandbox.id,
+          isReal: true,
+        };
+        setSandboxes(prev => [...prev, newSandbox]);
+        if (i === 4) setSelectedId(newSandbox.id);
+      } catch (err: any) {
+        console.error('Failed to create sandbox:', err);
+      }
     }
-    setSandboxes(prev => [...prev, ...newSandboxes]);
-    setSelectedId(newSandboxes[newSandboxes.length - 1].id);
-  };
+    setIsSpawning(false);
+  }, []);
 
-  const terminateSandbox = () => {
-    if (selectedId) {
-      setSandboxes(prev => prev.filter(s => s.id !== selectedId));
-      setSelectedId(null);
+  const terminateSandbox = useCallback(async () => {
+    if (!selectedId || !selectedSandbox) return;
+
+    if (selectedSandbox.isReal && selectedSandbox.realId) {
+      try {
+        await api.deleteSandbox(selectedSandbox.realId);
+      } catch (err: any) {
+        console.error('Failed to delete sandbox:', err);
+      }
     }
-  };
+
+    setSandboxes(prev => prev.filter(s => s.id !== selectedId));
+    setSelectedId(null);
+    setRealOutput('');
+  }, [selectedId, selectedSandbox]);
+
+  const executeCode = useCallback(async () => {
+    if (!selectedSandbox?.isReal || !selectedSandbox.realId) {
+      setRealOutput('// This is a mock sandbox - no real execution');
+      return;
+    }
+
+    setRealOutput('Executing...');
+    try {
+      const code = `print("Hello from Daytona sandbox!")
+import sys
+print(f"Python version: {sys.version}")
+print(">>> Execution complete")`;
+
+      const result = await api.executeCode(selectedSandbox.realId, code);
+      setRealOutput(result.output || '(no output)');
+    } catch (err: any) {
+      setRealOutput(`Error: ${err.message}`);
+    }
+  }, [selectedSandbox]);
 
   const togglePause = (id: number) => {
     setSandboxes(prev => prev.map(s => {
@@ -286,12 +401,29 @@ export default function Home() {
     }));
   };
 
-  const activateEmpty = (sandbox: SandboxData) => {
-    const activated = createSandbox();
-    activated.id = sandbox.id;
-    activated.name = sandbox.name;
-    setSandboxes(prev => prev.map(s => s.id === sandbox.id ? activated : s));
-    setSelectedId(sandbox.id);
+  const activateEmpty = async (sandbox: ExtendedSandbox) => {
+    setIsSpawning(true);
+    try {
+      const realSandbox = await api.createSandbox();
+      const mock = createMockSandbox('running');
+      const activated: ExtendedSandbox = {
+        ...mock,
+        id: sandbox.id,
+        name: realSandbox.name.toUpperCase(),
+        realId: realSandbox.id,
+        isReal: true,
+      };
+      setSandboxes(prev => prev.map(s => s.id === sandbox.id ? activated : s));
+      setSelectedId(sandbox.id);
+    } catch (err: any) {
+      const activated = createMockSandbox('running');
+      activated.id = sandbox.id;
+      activated.name = sandbox.name;
+      setSandboxes(prev => prev.map(s => s.id === sandbox.id ? activated : s));
+      setSelectedId(sandbox.id);
+    } finally {
+      setIsSpawning(false);
+    }
   };
 
   return (
@@ -301,6 +433,11 @@ export default function Home() {
         <div className="flex items-center gap-3">
           <div className="w-3 h-3 bg-cyber-cyan rounded-full opacity-80" />
           <h1 className="text-xl font-bold tracking-widest text-white/90">DAYTONA</h1>
+          {realSandboxCount > 0 && (
+            <span className="text-[9px] bg-cyber-green/20 text-cyber-green px-2 py-0.5 rounded tracking-wider">
+              LIVE
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-12 text-sm">
@@ -319,8 +456,14 @@ export default function Home() {
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="w-1.5 h-1.5 rounded-full bg-cyber-green/60" />
-          <span className="text-[10px] text-cyber-text font-medium">SYSTEM ONLINE</span>
+          {isLoading ? (
+            <LoadingSpinner />
+          ) : (
+            <div className="w-1.5 h-1.5 rounded-full bg-cyber-green/60" />
+          )}
+          <span className="text-[10px] text-cyber-text font-medium">
+            {isLoading ? 'CONNECTING...' : error ? 'DEMO MODE' : 'SYSTEM ONLINE'}
+          </span>
         </div>
       </header>
 
@@ -337,19 +480,21 @@ export default function Home() {
           <div className="grid grid-cols-4 gap-6 overflow-y-auto pr-2 pb-20">
             {sandboxes.map((sandbox) => (
               sandbox.status === 'empty' ? (
-                // Empty Sandbox
                 <div
                   key={sandbox.id}
                   onClick={() => activateEmpty(sandbox)}
                   className="group relative bg-cyber-dark/20 border border-dashed border-cyber-border/40 hover:border-cyber-text/30 transition-all duration-300 rounded-lg p-4 h-32 flex flex-col justify-center items-center cursor-pointer"
                 >
-                  <div className="text-cyber-text/30 group-hover:text-cyber-text/50 transition-colors">
-                    <PlusIcon />
-                  </div>
+                  {isSpawning ? (
+                    <LoadingSpinner />
+                  ) : (
+                    <div className="text-cyber-text/30 group-hover:text-cyber-text/50 transition-colors">
+                      <PlusIcon />
+                    </div>
+                  )}
                   <span className="text-[10px] text-cyber-text/30 mt-2 group-hover:text-cyber-text/50">{sandbox.name}</span>
                 </div>
               ) : (
-                // Active Sandbox (running or paused)
                 <div
                   key={sandbox.id}
                   onClick={() => setSelectedId(sandbox.id)}
@@ -369,6 +514,9 @@ export default function Home() {
                       }`}>
                         {sandbox.name}
                       </span>
+                      {sandbox.isReal && (
+                        <span className="text-[7px] text-cyber-cyan/40 tracking-wider">REAL</span>
+                      )}
                       {sandbox.status === 'paused' && (
                         <span className="text-[8px] text-cyber-purple/60 tracking-wider">PAUSED</span>
                       )}
@@ -391,16 +539,18 @@ export default function Home() {
             <div className="flex-1" />
             <button
               onClick={spawnSandbox}
-              className="pointer-events-auto px-8 py-2.5 bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan font-bold tracking-wider text-[11px] hover:bg-cyber-cyan/20 transition-all shadow-glow-cyan flex items-center gap-2 rounded"
+              disabled={isSpawning}
+              className="pointer-events-auto px-8 py-2.5 bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan font-bold tracking-wider text-[11px] hover:bg-cyber-cyan/20 transition-all shadow-glow-cyan flex items-center gap-2 rounded disabled:opacity-50"
             >
-              <SpawnIcon />
+              {isSpawning ? <LoadingSpinner /> : <SpawnIcon />}
               SPAWN
             </button>
             <button
               onClick={spawnMultiple}
-              className="pointer-events-auto px-8 py-2.5 bg-cyber-purple/10 border border-cyber-purple/30 text-cyber-purple font-bold tracking-wider text-[11px] hover:bg-cyber-purple/20 transition-all shadow-glow-purple flex items-center gap-2 rounded"
+              disabled={isSpawning}
+              className="pointer-events-auto px-8 py-2.5 bg-cyber-purple/10 border border-cyber-purple/30 text-cyber-purple font-bold tracking-wider text-[11px] hover:bg-cyber-purple/20 transition-all shadow-glow-purple flex items-center gap-2 rounded disabled:opacity-50"
             >
-              <BoltIcon />
+              {isSpawning ? <LoadingSpinner /> : <BoltIcon />}
               SPAWN x5
             </button>
             <div className="flex-1" />
@@ -416,7 +566,12 @@ export default function Home() {
               {/* Header */}
               <div className="flex justify-between items-start mb-10">
                 <div>
-                  <h2 className="text-xl font-bold text-white/90 tracking-widest">{selectedSandbox.name}</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-bold text-white/90 tracking-widest">{selectedSandbox.name}</h2>
+                    {selectedSandbox.isReal && (
+                      <span className="text-[8px] bg-cyber-cyan/20 text-cyber-cyan px-1.5 py-0.5 rounded">REAL</span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-3 mt-2">
                     <div className={`w-1.5 h-1.5 rounded-full opacity-60 ${
                       selectedSandbox.status === 'paused' ? 'bg-cyber-purple' : 'bg-cyber-green'
@@ -447,7 +602,7 @@ export default function Home() {
               </div>
 
               {/* Metrics */}
-              <div className="grid grid-cols-2 gap-4 mb-10">
+              <div className="grid grid-cols-2 gap-4 mb-6">
                 <div className="bg-cyber-dark/30 p-4 border border-cyber-border/40 rounded-lg">
                   <div className="text-[9px] text-cyber-text/60 mb-3 tracking-widest font-bold">CPU USAGE</div>
                   <div className="h-1 w-full bg-cyber-border/30 rounded-full overflow-hidden mb-2">
@@ -464,6 +619,17 @@ export default function Home() {
                 </div>
               </div>
 
+              {/* Execute Button (for real sandboxes) */}
+              {selectedSandbox.isReal && (
+                <button
+                  onClick={executeCode}
+                  className="mb-4 w-full py-2 bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan font-bold tracking-wider text-[10px] hover:bg-cyber-cyan/20 transition-all rounded flex items-center justify-center gap-2"
+                >
+                  <BoltIcon />
+                  EXECUTE CODE
+                </button>
+              )}
+
               {/* Terminal */}
               <div className="flex-1 bg-black/40 border border-cyber-border/40 rounded-xl p-5 font-mono text-sm relative overflow-hidden flex flex-col">
                 <div className="flex items-center gap-2 mb-5 pb-3 border-b border-cyber-border/20">
@@ -477,11 +643,11 @@ export default function Home() {
                   </div>
                 </div>
 
-                <LiveTerminal sandbox={selectedSandbox} />
+                <LiveTerminal sandbox={selectedSandbox} realOutput={realOutput} />
               </div>
 
               {/* Terminate Button */}
-              <div className="mt-8">
+              <div className="mt-6">
                 <button
                   onClick={terminateSandbox}
                   className="w-full py-3.5 bg-cyber-red/5 border border-cyber-red/20 text-cyber-red/70 font-bold tracking-widest hover:bg-cyber-red/10 hover:text-cyber-red transition-all duration-300 rounded-lg uppercase text-[10px] flex items-center justify-center gap-3 group"
