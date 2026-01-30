@@ -432,7 +432,7 @@ print(">>> Execution complete")`;
       <header className="h-16 border-b border-cyber-border/40 bg-cyber-black/95 backdrop-blur-md flex items-center justify-between px-8 z-20">
         <div className="flex items-center gap-3">
           <div className="w-3 h-3 bg-cyber-cyan rounded-full opacity-80" />
-          <h1 className="text-xl font-bold tracking-widest text-white/90">DAYTONA</h1>
+          <h1 className="text-xl font-bold tracking-widest text-white/90">DAYTONA TV</h1>
           {realSandboxCount > 0 && (
             <span className="text-[9px] bg-cyber-green/20 text-cyber-green px-2 py-0.5 rounded tracking-wider">
               LIVE

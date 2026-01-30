@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Daytona Sandbox Interface",
+  title: "DAYTONA TV",
   description: "Interactive sandbox visualization",
 };
 
