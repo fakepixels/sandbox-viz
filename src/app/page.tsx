@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { createSandbox as createMockSandbox, createEmptySandbox, type SandboxData } from "@/lib/sandbox-data";
 import * as api from "@/lib/api";
+import AgentChat from "@/components/AgentChat";
 
 // Live code preview component for each sandbox
 function LiveCodePreview({ sandbox, isSelected }: { sandbox: SandboxData; isSelected: boolean }) {
@@ -195,6 +196,12 @@ const BoltIcon = () => (
   </svg>
 );
 
+const PlayIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M8 5v14l11-7z" />
+  </svg>
+);
+
 const LoadingSpinner = () => (
   <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
@@ -206,7 +213,11 @@ const LoadingSpinner = () => (
 interface ExtendedSandbox extends SandboxData {
   realId?: string; // Real Daytona sandbox ID
   isReal?: boolean;
+  agentStatus?: "not_installed" | "running" | "starting" | "error";
 }
+
+// Tab type for inspector panel
+type InspectorTab = "terminal" | "agent";
 
 export default function Home() {
   const [sandboxes, setSandboxes] = useState<ExtendedSandbox[]>([]);
@@ -366,6 +377,31 @@ export default function Home() {
     setSelectedId(null);
     setRealOutput('');
   }, [selectedId, selectedSandbox]);
+
+  const [isStarting, setIsStarting] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("terminal");
+
+  const startSandbox = useCallback(async () => {
+    if (!selectedSandbox?.isReal || !selectedSandbox.realId) {
+      setRealOutput('// This is a mock sandbox');
+      return;
+    }
+
+    setIsStarting(true);
+    setRealOutput('Starting sandbox...');
+    try {
+      await api.startSandbox(selectedSandbox.realId);
+      // Update local state to running
+      setSandboxes(prev => prev.map(s =>
+        s.id === selectedSandbox.id ? { ...s, status: 'running' as const } : s
+      ));
+      setRealOutput('Sandbox started! Ready to execute code.');
+    } catch (err: any) {
+      setRealOutput(`Error: ${err.message}`);
+    } finally {
+      setIsStarting(false);
+    }
+  }, [selectedSandbox]);
 
   const executeCode = useCallback(async () => {
     if (!selectedSandbox?.isReal || !selectedSandbox.realId) {
@@ -618,32 +654,99 @@ print(f"Python version: {sys.version}")`;
                 </div>
               </div>
 
-              {/* Execute Button (for real sandboxes) */}
+              {/* Action Button (for real sandboxes) */}
               {selectedSandbox.isReal && (
-                <button
-                  onClick={executeCode}
-                  className="mb-4 w-full py-2 bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan font-bold tracking-wider text-[10px] hover:bg-cyber-cyan/20 transition-all rounded flex items-center justify-center gap-2"
-                >
-                  <BoltIcon />
-                  EXECUTE CODE
-                </button>
+                selectedSandbox.status === 'paused' ? (
+                  <button
+                    onClick={startSandbox}
+                    disabled={isStarting}
+                    className="mb-4 w-full py-2 bg-cyber-green/10 border border-cyber-green/30 text-cyber-green font-bold tracking-wider text-[10px] hover:bg-cyber-green/20 transition-all rounded flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isStarting ? <LoadingSpinner /> : <PlayIcon />}
+                    {isStarting ? 'STARTING...' : 'START SANDBOX'}
+                  </button>
+                ) : (
+                  <button
+                    onClick={executeCode}
+                    className="mb-4 w-full py-2 bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan font-bold tracking-wider text-[10px] hover:bg-cyber-cyan/20 transition-all rounded flex items-center justify-center gap-2"
+                  >
+                    <BoltIcon />
+                    EXECUTE CODE
+                  </button>
+                )
               )}
 
-              {/* Terminal */}
-              <div className="flex-1 bg-black/40 border border-cyber-border/40 rounded-xl p-5 font-mono text-sm relative overflow-hidden flex flex-col">
-                <div className="flex items-center gap-2 mb-5 pb-3 border-b border-cyber-border/20">
-                  <div className="flex gap-2">
-                    <div className="w-2 h-2 rounded-full bg-cyber-red/40" />
-                    <div className="w-2 h-2 rounded-full bg-yellow-500/20" />
-                    <div className="w-2 h-2 rounded-full bg-cyber-green/40" />
-                  </div>
-                  <div className="ml-3 text-[10px] text-cyber-text/40 tracking-wider">
-                    {selectedSandbox.name.toLowerCase()} — {selectedSandbox.language}
-                  </div>
-                </div>
-
-                <LiveTerminal sandbox={selectedSandbox} realOutput={realOutput} />
+              {/* Tab Switcher */}
+              <div className="flex gap-2 mb-4">
+                <button
+                  onClick={() => setInspectorTab("terminal")}
+                  className={`flex-1 py-2 text-[10px] font-bold tracking-wider rounded transition-all ${
+                    inspectorTab === "terminal"
+                      ? "bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan"
+                      : "bg-cyber-dark/20 border border-cyber-border/30 text-cyber-text/50 hover:text-cyber-text/70"
+                  }`}
+                >
+                  TERMINAL
+                </button>
+                <button
+                  onClick={() => setInspectorTab("agent")}
+                  className={`flex-1 py-2 text-[10px] font-bold tracking-wider rounded transition-all flex items-center justify-center gap-2 ${
+                    inspectorTab === "agent"
+                      ? "bg-cyber-purple/20 border border-cyber-purple/40 text-cyber-purple"
+                      : "bg-cyber-dark/20 border border-cyber-border/30 text-cyber-text/50 hover:text-cyber-text/70"
+                  }`}
+                >
+                  AGENT
+                  {selectedSandbox.agentStatus === "running" && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyber-green animate-pulse" />
+                  )}
+                </button>
               </div>
+
+              {/* Terminal Tab */}
+              {inspectorTab === "terminal" && (
+                <div className="flex-1 bg-black/40 border border-cyber-border/40 rounded-xl p-5 font-mono text-sm relative overflow-hidden flex flex-col">
+                  <div className="flex items-center gap-2 mb-5 pb-3 border-b border-cyber-border/20">
+                    <div className="flex gap-2">
+                      <div className="w-2 h-2 rounded-full bg-cyber-red/40" />
+                      <div className="w-2 h-2 rounded-full bg-yellow-500/20" />
+                      <div className="w-2 h-2 rounded-full bg-cyber-green/40" />
+                    </div>
+                    <div className="ml-3 text-[10px] text-cyber-text/40 tracking-wider">
+                      {selectedSandbox.name.toLowerCase()} — {selectedSandbox.language}
+                    </div>
+                  </div>
+
+                  <LiveTerminal sandbox={selectedSandbox} realOutput={realOutput} />
+                </div>
+              )}
+
+              {/* Agent Tab */}
+              {inspectorTab === "agent" && (
+                <div className="flex-1 bg-black/40 border border-cyber-border/40 rounded-xl relative overflow-hidden flex flex-col">
+                  {selectedSandbox.isReal && selectedSandbox.realId ? (
+                    <AgentChat
+                      sandboxId={selectedSandbox.realId}
+                      onStatusChange={(status) => {
+                        setSandboxes(prev => prev.map(s =>
+                          s.id === selectedSandbox.id ? { ...s, agentStatus: status } : s
+                        ));
+                      }}
+                    />
+                  ) : (
+                    <div className="flex-1 flex items-center justify-center p-6">
+                      <div className="text-center">
+                        <p className="text-[11px] text-cyber-text/40 mb-2">
+                          Agent only available for real sandboxes
+                        </p>
+                        <p className="text-[9px] text-cyber-text/30">
+                          Create a real sandbox to use the agent
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Terminate Button */}
               <div className="mt-6">

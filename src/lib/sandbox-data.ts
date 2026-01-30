@@ -19,220 +19,260 @@ const codeSnippets = [
   {
     language: 'python',
     preview: [
-      '# Fibonacci sequence',
-      'def fib(n):',
-      '>>> fib(10) = 55',
-      '>>> Complete ✓',
+      '# Password Generator',
+      'generate_password(16)',
+      '>>> xK9#mP2$vL7@nQ4',
+      '>>> Strength: Strong',
     ],
     full: [
-      { text: '# Fibonacci sequence', type: 'comment' as const },
-      { text: 'def fib(n):', type: 'code' as const },
-      { text: '    if n <= 1: return n', type: 'code' as const },
-      { text: '    return fib(n-1) + fib(n-2)', type: 'code' as const },
+      { text: '# Secure Password Generator', type: 'comment' as const },
+      { text: 'import random', type: 'code' as const },
+      { text: 'import string', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'for i in range(10):', type: 'code' as const },
-      { text: '    print(f"fib({i}) = {fib(i)}")', type: 'code' as const },
+      { text: 'def generate_password(length=16):', type: 'code' as const },
+      { text: '    chars = string.ascii_letters', type: 'code' as const },
+      { text: '    chars += string.digits + "!@#$%"', type: 'code' as const },
+      { text: '    return "".join(random.choices(chars, k=length))', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: '>>> fib(0) = 0', type: 'output' as const },
-      { text: '>>> fib(1) = 1', type: 'output' as const },
-      { text: '>>> fib(8) = 21', type: 'output' as const },
-      { text: '>>> fib(9) = 34', type: 'output' as const },
-    ],
-    executableCode: `def fib(n):
-    if n <= 1: return n
-    return fib(n-1) + fib(n-2)
-
-for i in range(10):
-    print(f"fib({i}) = {fib(i)}")`,
-  },
-  {
-    language: 'python',
-    preview: [
-      '# Prime number sieve',
-      'primes = sieve(100)',
-      '>>> Found 25 primes',
-      '>>> [2, 3, 5, 7...]',
-    ],
-    full: [
-      { text: '# Prime number sieve', type: 'comment' as const },
-      { text: 'def sieve(n):', type: 'code' as const },
-      { text: '    is_prime = [True] * (n+1)', type: 'code' as const },
-      { text: '    for i in range(2, int(n**0.5)+1):', type: 'code' as const },
-      { text: '        if is_prime[i]:', type: 'code' as const },
-      { text: '            for j in range(i*i, n+1, i):', type: 'code' as const },
-      { text: '                is_prime[j] = False', type: 'code' as const },
-      { text: '    return [i for i in range(2,n+1) if is_prime[i]]', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: 'primes = sieve(100)', type: 'variable' as const },
-      { text: '>>> Found 25 primes under 100', type: 'output' as const },
-      { text: '>>> [2, 3, 5, 7, 11, 13...]', type: 'output' as const },
-    ],
-    executableCode: `def sieve(n):
-    is_prime = [True] * (n+1)
-    is_prime[0] = is_prime[1] = False
-    for i in range(2, int(n**0.5)+1):
-        if is_prime[i]:
-            for j in range(i*i, n+1, i):
-                is_prime[j] = False
-    return [i for i in range(2, n+1) if is_prime[i]]
-
-primes = sieve(100)
-print(f"Found {len(primes)} primes under 100")
-print(f"Primes: {primes}")`,
-  },
-  {
-    language: 'python',
-    preview: [
-      '# System info scan',
-      'import platform',
-      '>>> Python 3.11.x',
-      '>>> Linux x86_64',
-    ],
-    full: [
-      { text: '# System info scan', type: 'comment' as const },
-      { text: 'import platform', type: 'code' as const },
-      { text: 'import sys', type: 'code' as const },
-      { text: 'import os', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: 'print(f"Python: {sys.version}")', type: 'code' as const },
-      { text: 'print(f"Platform: {platform.system()}")', type: 'code' as const },
-      { text: 'print(f"Machine: {platform.machine()}")', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Python 3.11.x', type: 'output' as const },
-      { text: '>>> Platform: Linux', type: 'output' as const },
-      { text: '>>> Machine: x86_64', type: 'output' as const },
-    ],
-    executableCode: `import platform
-import sys
-import os
-
-print(f"Python: {sys.version}")
-print(f"Platform: {platform.system()}")
-print(f"Machine: {platform.machine()}")
-print(f"CPU count: {os.cpu_count()}")`,
-  },
-  {
-    language: 'python',
-    preview: [
-      '# JSON data transform',
-      'data = {"users": [...]}',
-      '>>> Parsed 3 users',
-      '>>> Filtered: 2 active',
-    ],
-    full: [
-      { text: '# JSON data transform', type: 'comment' as const },
-      { text: 'import json', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: 'data = {', type: 'variable' as const },
-      { text: '  "users": [', type: 'string' as const },
-      { text: '    {"name": "Alice", "active": True},', type: 'string' as const },
-      { text: '    {"name": "Bob", "active": False},', type: 'string' as const },
-      { text: '    {"name": "Carol", "active": True}', type: 'string' as const },
-      { text: '  ]', type: 'string' as const },
-      { text: '}', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Parsed 3 users', type: 'output' as const },
-      { text: '>>> Filtered: 2 active', type: 'output' as const },
-    ],
-    executableCode: `import json
-
-data = {
-    "users": [
-        {"name": "Alice", "active": True},
-        {"name": "Bob", "active": False},
-        {"name": "Carol", "active": True}
-    ]
-}
-
-print(f"Total users: {len(data['users'])}")
-active = [u for u in data['users'] if u['active']]
-print(f"Active users: {len(active)}")
-for user in active:
-    print(f"  - {user['name']}")`,
-  },
-  {
-    language: 'python',
-    preview: [
-      '# Quick sort impl',
-      'def quicksort(arr):',
-      '>>> Sorted 1000 items',
-      '>>> Time: 0.003s',
-    ],
-    full: [
-      { text: '# Quick sort implementation', type: 'comment' as const },
-      { text: 'import random, time', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: 'def quicksort(arr):', type: 'code' as const },
-      { text: '    if len(arr) <= 1: return arr', type: 'code' as const },
-      { text: '    pivot = arr[len(arr)//2]', type: 'code' as const },
-      { text: '    left = [x for x in arr if x < pivot]', type: 'code' as const },
-      { text: '    mid = [x for x in arr if x == pivot]', type: 'code' as const },
-      { text: '    right = [x for x in arr if x > pivot]', type: 'code' as const },
-      { text: '    return quicksort(left) + mid + quicksort(right)', type: 'code' as const },
-      { text: '', type: 'code' as const },
-      { text: '>>> Sorted 1000 items', type: 'output' as const },
-      { text: '>>> Time: 0.003s', type: 'output' as const },
+      { text: '>>> Generating 5 passwords...', type: 'output' as const },
+      { text: '>>> xK9#mP2$vL7@nQ4w', type: 'output' as const },
+      { text: '>>> Password strength: Strong', type: 'output' as const },
     ],
     executableCode: `import random
-import time
+import string
 
-def quicksort(arr):
-    if len(arr) <= 1:
-        return arr
-    pivot = arr[len(arr) // 2]
-    left = [x for x in arr if x < pivot]
-    middle = [x for x in arr if x == pivot]
-    right = [x for x in arr if x > pivot]
-    return quicksort(left) + middle + quicksort(right)
+def generate_password(length=16):
+    chars = string.ascii_letters + string.digits + "!@#$%^&*"
+    return ''.join(random.choices(chars, k=length))
 
-arr = [random.randint(1, 1000) for _ in range(1000)]
-start = time.time()
-sorted_arr = quicksort(arr)
-elapsed = time.time() - start
-
-print(f"Sorted {len(arr)} items in {elapsed:.4f}s")
-print(f"First 10: {sorted_arr[:10]}")
-print(f"Last 10: {sorted_arr[-10:]}")`,
+print("=== Secure Password Generator ===")
+print()
+for i in range(5):
+    pwd = generate_password(16)
+    print(f"Password {i+1}: {pwd}")
+print()
+print("All passwords generated with high entropy!")`,
   },
   {
     language: 'python',
     preview: [
-      '# HTTP status codes',
-      'codes = {200: "OK"...}',
-      '>>> 200 -> OK',
-      '>>> 404 -> Not Found',
+      '# Weather Simulator',
+      'forecast = get_weather()',
+      '>>> Mon: 72°F Sunny',
+      '>>> Tue: 68°F Cloudy',
     ],
     full: [
-      { text: '# HTTP status codes', type: 'comment' as const },
-      { text: 'codes = {', type: 'variable' as const },
-      { text: '    200: "OK",', type: 'string' as const },
-      { text: '    201: "Created",', type: 'string' as const },
-      { text: '    400: "Bad Request",', type: 'string' as const },
-      { text: '    404: "Not Found",', type: 'string' as const },
-      { text: '    500: "Server Error"', type: 'string' as const },
+      { text: '# 5-Day Weather Forecast', type: 'comment' as const },
+      { text: 'import random', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'conditions = ["Sunny", "Cloudy", "Rainy"]', type: 'code' as const },
+      { text: 'days = ["Mon", "Tue", "Wed", "Thu", "Fri"]', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'for day in days:', type: 'code' as const },
+      { text: '    temp = random.randint(65, 85)', type: 'code' as const },
+      { text: '    cond = random.choice(conditions)', type: 'code' as const },
+      { text: '    print(f"{day}: {temp}°F {cond}")', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: '>>> Mon: 72°F Sunny', type: 'output' as const },
+      { text: '>>> Tue: 68°F Cloudy', type: 'output' as const },
+    ],
+    executableCode: `import random
+
+conditions = ["Sunny", "Partly Cloudy", "Cloudy", "Rainy", "Stormy"]
+icons = {"Sunny": "☀️", "Partly Cloudy": "⛅", "Cloudy": "☁️", "Rainy": "🌧️", "Stormy": "⛈️"}
+days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+
+print("=== 5-Day Weather Forecast ===")
+print()
+for day in days:
+    temp = random.randint(65, 85)
+    cond = random.choice(conditions)
+    icon = icons[cond]
+    print(f"{day:12} {temp}°F  {icon} {cond}")
+print()
+print("Data simulated for demo purposes")`,
+  },
+  {
+    language: 'python',
+    preview: [
+      '# Stock Ticker',
+      'prices = simulate_market()',
+      '>>> AAPL: $178.32 (+1.2%)',
+      '>>> GOOGL: $141.80 (-0.5%)',
+    ],
+    full: [
+      { text: '# Stock Market Simulator', type: 'comment' as const },
+      { text: 'import random', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'stocks = {', type: 'variable' as const },
+      { text: '    "AAPL": 178.50,', type: 'string' as const },
+      { text: '    "GOOGL": 141.20,', type: 'string' as const },
+      { text: '    "MSFT": 378.90,', type: 'string' as const },
       { text: '}', type: 'code' as const },
       { text: '', type: 'code' as const },
-      { text: 'for code, msg in codes.items():', type: 'code' as const },
-      { text: '    print(f"{code} -> {msg}")', type: 'code' as const },
-      { text: '>>> 200 -> OK', type: 'output' as const },
-      { text: '>>> 404 -> Not Found', type: 'output' as const },
+      { text: '>>> AAPL: $178.32 (+1.2%)', type: 'output' as const },
+      { text: '>>> GOOGL: $141.80 (-0.5%)', type: 'output' as const },
+      { text: '>>> Market: Bullish', type: 'output' as const },
     ],
-    executableCode: `codes = {
-    200: "OK",
-    201: "Created",
-    301: "Moved Permanently",
-    400: "Bad Request",
-    401: "Unauthorized",
-    403: "Forbidden",
-    404: "Not Found",
-    500: "Internal Server Error",
-    502: "Bad Gateway",
-    503: "Service Unavailable"
+    executableCode: `import random
+
+stocks = {
+    "AAPL": 178.50,
+    "GOOGL": 141.20,
+    "MSFT": 378.91,
+    "AMZN": 178.25,
+    "NVDA": 721.33
 }
 
-print("HTTP Status Codes:")
-for code, msg in codes.items():
-    print(f"  {code} -> {msg}")`,
+print("=== Live Stock Ticker ===")
+print()
+total_change = 0
+for symbol, base_price in stocks.items():
+    change_pct = random.uniform(-3, 3)
+    new_price = base_price * (1 + change_pct/100)
+    arrow = "↑" if change_pct > 0 else "↓"
+    print(f"{symbol:6} {new_price:>8.2f} USD  {arrow} {abs(change_pct):>5.2f}%")
+    total_change += change_pct
+
+print()
+market = "Bullish 📈" if total_change > 0 else "Bearish 📉"
+print(f"Market Sentiment: {market}")`,
+  },
+  {
+    language: 'python',
+    preview: [
+      '# Todo List Manager',
+      'tasks.add("Review PR")',
+      '>>> [x] Write tests',
+      '>>> [ ] Review PR',
+    ],
+    full: [
+      { text: '# Simple Todo Manager', type: 'comment' as const },
+      { text: 'tasks = []', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'def add_task(name, done=False):', type: 'code' as const },
+      { text: '    tasks.append({"name": name, "done": done})', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'add_task("Write tests", done=True)', type: 'code' as const },
+      { text: 'add_task("Review PR")', type: 'code' as const },
+      { text: 'add_task("Deploy to staging")', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: '>>> [x] Write tests', type: 'output' as const },
+      { text: '>>> [ ] Review PR', type: 'output' as const },
+      { text: '>>> [ ] Deploy to staging', type: 'output' as const },
+    ],
+    executableCode: `tasks = []
+
+def add_task(name, done=False):
+    tasks.append({"name": name, "done": done})
+
+def show_tasks():
+    for i, task in enumerate(tasks, 1):
+        status = "✓" if task["done"] else " "
+        print(f"  [{status}] {i}. {task['name']}")
+
+# Add some tasks
+add_task("Set up development environment", done=True)
+add_task("Write unit tests", done=True)
+add_task("Review pull request")
+add_task("Deploy to staging")
+add_task("Update documentation")
+
+print("=== Project Tasks ===")
+print()
+show_tasks()
+print()
+done = sum(1 for t in tasks if t["done"])
+print(f"Progress: {done}/{len(tasks)} tasks completed")`,
+  },
+  {
+    language: 'python',
+    preview: [
+      '# Pi Calculator',
+      'pi = calculate_pi(10000)',
+      '>>> Iterations: 10000',
+      '>>> Pi ≈ 3.14159265',
+    ],
+    full: [
+      { text: '# Monte Carlo Pi Estimation', type: 'comment' as const },
+      { text: 'import random', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'def estimate_pi(n):', type: 'code' as const },
+      { text: '    inside = 0', type: 'code' as const },
+      { text: '    for _ in range(n):', type: 'code' as const },
+      { text: '        x, y = random.random(), random.random()', type: 'code' as const },
+      { text: '        if x*x + y*y <= 1:', type: 'code' as const },
+      { text: '            inside += 1', type: 'code' as const },
+      { text: '    return 4 * inside / n', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: '>>> Pi ≈ 3.14159265', type: 'output' as const },
+      { text: '>>> Actual: 3.14159265', type: 'output' as const },
+    ],
+    executableCode: `import random
+import math
+
+def estimate_pi(iterations):
+    inside_circle = 0
+    for _ in range(iterations):
+        x = random.random()
+        y = random.random()
+        if x*x + y*y <= 1:
+            inside_circle += 1
+    return 4 * inside_circle / iterations
+
+print("=== Monte Carlo Pi Estimation ===")
+print()
+for n in [1000, 10000, 100000]:
+    pi_estimate = estimate_pi(n)
+    error = abs(pi_estimate - math.pi)
+    print(f"Iterations: {n:>6} | Pi ≈ {pi_estimate:.6f} | Error: {error:.6f}")
+print()
+print(f"Actual Pi: {math.pi:.10f}")`,
+  },
+  {
+    language: 'python',
+    preview: [
+      '# ASCII Art Generator',
+      'print_banner("HELLO")',
+      '>>> ╔═══════════╗',
+      '>>> ║  HELLO   ║',
+    ],
+    full: [
+      { text: '# ASCII Banner Generator', type: 'comment' as const },
+      { text: '', type: 'code' as const },
+      { text: 'def banner(text):', type: 'code' as const },
+      { text: '    width = len(text) + 4', type: 'code' as const },
+      { text: '    print("╔" + "═"*width + "╗")', type: 'code' as const },
+      { text: '    print(f"║  {text}  ║")', type: 'code' as const },
+      { text: '    print("╚" + "═"*width + "╝")', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: 'banner("DAYTONA")', type: 'code' as const },
+      { text: '', type: 'code' as const },
+      { text: '>>> ╔═══════════╗', type: 'output' as const },
+      { text: '>>> ║  DAYTONA  ║', type: 'output' as const },
+      { text: '>>> ╚═══════════╝', type: 'output' as const },
+    ],
+    executableCode: `def print_banner(text, style="double"):
+    width = len(text) + 4
+    if style == "double":
+        print("╔" + "═" * width + "╗")
+        print(f"║  {text}  ║")
+        print("╚" + "═" * width + "╝")
+    else:
+        print("+" + "-" * width + "+")
+        print(f"|  {text}  |")
+        print("+" + "-" * width + "+")
+
+print("=== ASCII Banner Generator ===")
+print()
+print_banner("DAYTONA SANDBOX")
+print()
+print_banner("Code Execution", style="simple")
+print()
+messages = ["Ready", "Running", "Complete"]
+for msg in messages:
+    print_banner(msg)
+    print()`,
   },
 ];
 

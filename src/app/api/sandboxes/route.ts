@@ -32,7 +32,7 @@ export async function POST() {
     const daytona = getDaytona();
 
     const sandbox = await daytona.create({
-      language: 'python',
+      language: 'javascript', // Use Node.js for OpenClaw agent support
     });
 
     return NextResponse.json({
